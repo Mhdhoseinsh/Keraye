@@ -153,6 +153,17 @@
             margin-top: 8px;
         }
 
+        input:-webkit-autofill,
+        input:-webkit-autofill:hover,
+        input:-webkit-autofill:focus,
+        input:-webkit-autofill:active {
+            -webkit-box-shadow: 0 0 0 1000px #fff inset !important;
+            -webkit-text-fill-color: var(--text) !important;
+            caret-color: var(--text);
+            transition: background-color 99999s ease-out 0s;
+        }
+        input:autofill { background: #fff !important; color: var(--text) !important; }
+
         .shake { animation: shake 0.38s ease; }
 
         @keyframes shake {
@@ -367,15 +378,15 @@
         #btn-rec.again { margin-top:12px; background:#fff; color:var(--text); border:1px solid var(--line); }
         .check input { appearance:none; -webkit-appearance:none; flex:none; width:18px; height:18px; margin-top:5px; border:1px solid var(--line-hover); border-radius:4px; background:#fff center/12px no-repeat; cursor:pointer; }
         .check input:checked { background-color:var(--accent); border-color:var(--accent); background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.5l2.5 2.5 4.5-5.5' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-        .back-btn { position:fixed; z-index:5; top:calc(12px + env(safe-area-inset-top)); right:12px; width:40px; height:40px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:50%; color:var(--text); }
-        .back-btn svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-        .back-btn:hover { color:var(--accent); }
+        .back-btn { position:fixed; z-index:5; top:calc(16px + env(safe-area-inset-top)); right:max(20px, calc(50vw - 180px)); width:32px; height:32px; padding:0 !important; display:flex; align-items:center; justify-content:flex-start; border-radius:50%; color:var(--text); }
+        .back-btn svg { width:7px; height:12.4px; overflow:visible; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+        .back-btn, .back-btn:hover, .back-btn:active { color:var(--text); transition:none; }
     </style>
 </head>
 <body>
 
     <div class="auth-container">
-        <button type="button" class="link-btn back-btn" id="btn-back" aria-label="بازگشت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button type="button" class="link-btn back-btn" id="btn-back" aria-label="بازگشت"><svg viewBox="8 4 9 16" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         <div class="auth-header">
             <h2 class="auth-title" id="main-title">ورود به حساب</h2>
             <p class="auth-subtitle" id="main-subtitle" hidden></p>
@@ -423,11 +434,8 @@
 
         <div class="form-step hidden" id="step-4">
 <form id="id-form" novalidate>
-<div class="input-group"><label for="fname">نام و نام خانوادگی</label><input id="fname" class="phone-input" style="direction:rtl;text-align:right;letter-spacing:0" autocomplete="name"></div>
-<div class="input-group"><label for="ncode">کد ملی</label><input id="ncode" class="phone-input" inputmode="numeric" maxlength="10"></div>
-
-
-<p class="field-error" id="id-error" role="alert" style="margin-bottom:12px"></p>
+<div class="input-group"><label for="fname">نام و نام خانوادگی</label><input id="fname" class="phone-input" style="direction:rtl;text-align:right;letter-spacing:0" autocomplete="name"><p class="field-error" id="fname-error" role="alert"></p></div>
+<div class="input-group"><label for="ncode">کد ملی</label><input id="ncode" class="phone-input" inputmode="numeric" maxlength="10"><p class="field-error" id="id-error" role="alert"></p></div>
 <button type="submit" class="btn-primary" id="btn-id" ><span class="btn-text">بررسی و ادامه</span><span class="loader"></span></button></form></div>
 
 <div class="form-step hidden" id="step-5">
@@ -498,6 +506,10 @@
             void input.offsetWidth; // ری‌استارت انیمیشن
             input.classList.add('shake');
         }
+
+        document.addEventListener('animationend', (e) => {
+            if (e.target.classList && e.target.classList.contains('shake')) e.target.classList.remove('shake');
+        });
 
         function clearError(el, input) {
             el.classList.remove('show');
@@ -621,7 +633,7 @@
                 setLoading(btnVerify, false);
 
                 if (!ok) {
-                    resetOtp();
+                    btnVerify.disabled = false;
                     showError(otpError, otpInput, 'کد وارد شده درست نیست.');
                     otpInput.focus();
                     return;
@@ -683,9 +695,9 @@
 
         $('id-form').onsubmit = async (e) => {
             e.preventDefault();
-            const err = $('id-error');
-            const fail = (input, msg) => { showError(err, input, msg); input.focus(); };
-            ['fname', 'ncode'].forEach((i) => clearError(err, $(i)));
+            const errOf = (input) => $(input.id === 'fname' ? 'fname-error' : 'id-error');
+            const fail = (input, msg) => { showError(errOf(input), input, msg); input.focus(); };
+            ['fname', 'ncode'].forEach((i) => clearError(errOf($(i)), $(i)));
             if ($('fname').value.trim().length < 3) return fail($('fname'), 'نام و نام خانوادگی را کامل بنویسید.');
             if (!validNationalCode($('ncode').value)) return fail($('ncode'), 'کد ملی معتبر نیست.');
             setLoading($('btn-id'), true);
