@@ -3,12 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="color-scheme" content="only light">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>ورود</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;900&display=swap" rel="stylesheet">
 
     <style>
+        html { background:#fff; color-scheme:only light; }
+
         :root {
             --accent: #B83A3A;
             --accent-hover: #9C2F2F;
@@ -344,7 +349,12 @@
         .rec .shutter i { border-width:18px; border-radius:50%; }
         .player { display:flex; direction:ltr; align-items:center; gap:10px; max-width:440px; margin:0 auto 16px; font-size:13px; }
         .player button { width:44px; height:44px; flex:none; border:0; border-radius:50%; background:#fff; color:#000; cursor:pointer; }
-        .player input { flex:1; min-width:0; accent-color:#ff4d4d; }
+        .player input { flex:1; min-width:0; height:32px; appearance:none; -webkit-appearance:none; background:transparent; cursor:pointer; touch-action:none; }
+        .player input::-webkit-slider-runnable-track { height:8px; border-radius:99px; background:linear-gradient(to right,#ff4d4d var(--v,0%),rgba(255,255,255,.28) var(--v,0%)); }
+        .player input::-webkit-slider-thumb { -webkit-appearance:none; width:4px; height:20px; margin-top:-6px; border:0; border-radius:4px; background:#fff; }
+        .player input::-moz-range-track { height:8px; border-radius:99px; background:rgba(255,255,255,.28); }
+        .player input::-moz-range-progress { height:8px; border-radius:99px; background:#ff4d4d; }
+        .player input::-moz-range-thumb { width:4px; height:20px; border:0; border-radius:4px; background:#fff; }
         .actions { display:flex; gap:10px; max-width:440px; margin:0 auto; }
         .actions button { flex:1; padding:14px; border-radius:12px; border:1px solid #fff; background:transparent; color:#fff; font-size:15px; cursor:pointer; }
         .actions .ok { background:var(--accent); border-color:var(--accent); }
@@ -352,6 +362,9 @@
         .check { display:flex; gap:8px; font-size:13px; line-height:1.9; margin-bottom:16px; }
         .check input { accent-color:var(--accent); }
         .center { text-align:center; }
+        .guide { font-size:14px; font-weight:700; margin-bottom:8px; }
+        .say small { display:block; color:#ffb4b4; font-size:12px; }
+        #btn-rec.again { margin-top:12px; background:#fff; color:var(--text); border:1.5px dashed var(--line-hover); }
     </style>
 </head>
 <body>
@@ -413,13 +426,14 @@
 
 <div class="form-step hidden" id="step-5">
 <button type="button" class="thumb" id="thumb" hidden><video id="mini" playsinline muted preload="metadata"></video><span>تماشای ویدیو</span></button>
+<p class="guide" id="guide">موقع ضبط ویدیو، متن زیر را با صدای بلند و واضح بخوانید:</p>
 <div class="script" id="script"></div>
 <p class="field-error" id="cam-error" role="alert" style="margin-bottom:10px"></p>
-<button type="button" class="btn-primary" id="btn-rec">روشن کردن دوربین</button>
 <label class="link-btn link-row center" id="fallback" hidden>ضبط با دوربین گوشی<input type="file" id="file" accept="video/*" capture="user" hidden></label>
 <form id="send-form" hidden style="margin-top:14px">
 <label class="check"><input type="checkbox" id="agree">موافقم ویدیو و اطلاعاتم برای احراز هویت بررسی شود.</label>
-<button type="submit" class="btn-primary" id="btn-send" disabled><span class="btn-text">ارسال برای بررسی</span><span class="loader"></span></button></form></div>
+<button type="submit" class="btn-primary" id="btn-send" disabled><span class="btn-text">ارسال برای بررسی</span><span class="loader"></span></button></form>
+<button type="button" class="btn-primary" id="btn-rec">روشن کردن دوربین</button></div>
 
 <div class="form-step hidden" id="step-6"><div class="center">
 <p class="auth-subtitle" id="done-text" style="margin-bottom:22px"></p>
@@ -428,7 +442,7 @@
 
     <div class="cam-ui live" id="ui" role="dialog" aria-modal="true" aria-label="ویدیوی سلفی" hidden>
         <video id="cam" playsinline muted></video><div class="oval"></div>
-        <div class="top"><div class="bar"><button type="button" class="close" id="close" aria-label="بستن">×</button><span class="clock" id="clock"></span></div><div class="say" id="say"></div></div>
+        <div class="top"><div class="bar"><button type="button" class="close" id="close" aria-label="بستن">×</button><span class="clock" id="clock"></span></div><div class="say"><small>این متن را بلند بخوانید</small><span id="say"></span></div></div>
         <div class="bottom">
             <p class="hint" id="hint" aria-live="polite"></p>
             <button type="button" class="shutter" id="shutter" aria-label="شروع یا پایان ضبط"><i></i></button>
@@ -723,7 +737,7 @@
         function setVideo(blob) {
             video = blob; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
             $('mini').src = url + '#t=0.1'; $('thumb').hidden = false; $('mini').classList.toggle('mirror', mirrored); $('send-form').hidden = false;
-            btnRec.textContent = 'ضبط دوباره'; review();
+            btnRec.textContent = '↻ ضبط دوباره'; btnRec.classList.add('again'); review();
         }
         function review() {
             cam.srcObject = null; cam.src = url; cam.muted = false; show(mirrored ? 'review mirror' : 'review');
@@ -733,13 +747,16 @@
         function update() {
             const d = dur();
             $('seek').value = d ? cam.currentTime / d * 1000 : 0;
+            $('seek').style.setProperty('--v', $('seek').value / 10 + '%');
             $('time').textContent = fmt(cam.currentTime) + (d ? ' / ' + fmt(d) : '');
             $('play').textContent = cam.paused ? '▶' : '❚❚';
         }
         ['timeupdate', 'play', 'pause', 'loadedmetadata', 'durationchange'].forEach((n) => cam.addEventListener(n, () => ui.classList.contains('review') && update()));
+        const smooth = () => { if (!cam.paused && ui.classList.contains('review')) { update(); requestAnimationFrame(smooth); } };
+        cam.addEventListener('play', smooth);
         $('play').onclick = cam.onclick = () => { if (ui.classList.contains('review')) cam.paused ? cam.play() : cam.pause(); };
-        $('seek').oninput = (e) => { if (dur()) cam.currentTime = e.target.value / 1000 * dur(); };
-        btnRec.onclick = $('retake').onclick = () => { video = null; $('thumb').hidden = true; $('send-form').hidden = true; openCamera(); };
+        $('seek').oninput = (e) => { if (dur()) cam.currentTime = e.target.value / 1000 * dur(); e.target.style.setProperty('--v', e.target.value / 10 + '%'); };
+        btnRec.onclick = $('retake').onclick = () => { btnRec.classList.remove('again'); btnRec.textContent = 'روشن کردن دوربین'; video = null; $('thumb').hidden = true; $('send-form').hidden = true; openCamera(); };
         $('thumb').onclick = review;
         $('close').onclick = $('use').onclick = close;
         $('file').onchange = (e) => { if (e.target.files[0]) { length = 0; mirrored = false; setVideo(e.target.files[0]); } };
