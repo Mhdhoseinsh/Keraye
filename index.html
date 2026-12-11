@@ -364,12 +364,16 @@
         .center { text-align:center; }
         .guide { font-size:14px; font-weight:700; margin-bottom:8px; }
         .say small { display:block; color:#ffb4b4; font-size:12px; }
-        #btn-rec.again { margin-top:12px; background:#fff; color:var(--text); border:1.5px dashed var(--line-hover); }
+        #btn-rec.again { margin-top:12px; background:#fff; color:var(--text); border:1px solid var(--line); }
+        .check input { appearance:none; -webkit-appearance:none; flex:none; width:18px; height:18px; margin-top:5px; border:1px solid var(--line-hover); border-radius:4px; background:#fff center/12px no-repeat; cursor:pointer; }
+        .check input:checked { background-color:var(--accent); border-color:var(--accent); background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.5l2.5 2.5 4.5-5.5' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+        .back-btn { display:block; margin:0 0 6px; padding:6px 0; font-size:14px; }
     </style>
 </head>
 <body>
 
     <div class="auth-container">
+        <button type="button" class="link-btn back-btn" id="btn-back" hidden>→ بازگشت</button>
         <div class="auth-header">
             <h2 class="auth-title" id="main-title">ورود به حساب</h2>
             <p class="auth-subtitle" id="main-subtitle" hidden></p>
@@ -429,7 +433,6 @@
 <p class="guide" id="guide">موقع ضبط ویدیو، متن زیر را با صدای بلند و واضح بخوانید:</p>
 <div class="script" id="script"></div>
 <p class="field-error" id="cam-error" role="alert" style="margin-bottom:10px"></p>
-<label class="link-btn link-row center" id="fallback" hidden>ضبط با دوربین گوشی<input type="file" id="file" accept="video/*" capture="user" hidden></label>
 <form id="send-form" hidden style="margin-top:14px">
 <label class="check"><input type="checkbox" id="agree">موافقم ویدیو و اطلاعاتم برای احراز هویت بررسی شود.</label>
 <button type="submit" class="btn-primary" id="btn-send" disabled><span class="btn-text">ارسال برای بررسی</span><span class="loader"></span></button></form>
@@ -515,6 +518,7 @@
                 to.classList.add('enter');
                 setTimeout(() => to.classList.remove('enter'), 340);
                 current = n;
+                $('btn-back').hidden = ![2, 4, 5].includes(n);
                 if (after) after();
             }, 160);
         }
@@ -566,6 +570,12 @@
                 phoneInput.focus();
                 phoneInput.select();
             });
+        });
+
+        $('btn-back').addEventListener('click', () => {
+            if (current === 2) return btnEditPhone.click();
+            if (current === 4) return goTo(1, () => { setHead('ورود به حساب', ''); phoneInput.focus(); });
+            if (current === 5) { resetVideo(); close(); $('cam-error').classList.remove('show'); goTo(4, () => setHead('ثبت‌نام', '')); }
         });
 
         // ---------- مرحله دوم (OTP) ----------
@@ -695,25 +705,21 @@
         function show(mode) { ui.className = 'cam-ui ' + mode; ui.hidden = false; document.body.style.overflow = 'hidden'; }
         function discard() { clearInterval(tick); if (recorder) { recorder.onstop = null; if (recorder.state !== 'inactive') recorder.stop(); recorder = null; } stopCamera(); }
         function close() { opening++; discard(); cam.pause(); ui.hidden = true; document.body.style.overflow = ''; }
+        function camFail() { $('cam-error').textContent = 'دوربین یا میکروفون در دسترس نیست. اجازه دسترسی بدهید.'; $('cam-error').classList.add('show'); }
         async function openCamera() {
             const id = ++opening; discard();
             $('cam-error').classList.remove('show');
-            cam.removeAttribute('src'); cam.muted = true; show('live');
+            let s;
+            try {
+                if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('unsupported');
+                s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true });
+            } catch (e) { if (id === opening) camFail(); return; }
+            if (id !== opening) return s.getTracks().forEach((t) => t.stop());
+            stream = s; cam.removeAttribute('src'); cam.muted = true; cam.srcObject = s; show('live');
             $('say').textContent = $('script').textContent;
             $('clock').textContent = fmt(0); $('shutter').style.setProperty('--p', '0%');
-            $('hint').textContent = 'در حال روشن کردن دوربین…'; $('shutter').disabled = true;
-            try {
-                const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true });
-                if (id !== opening) return s.getTracks().forEach((t) => t.stop());
-                stream = s; cam.srcObject = s; await cam.play();
-                $('shutter').disabled = false;
-                $('hint').textContent = 'صورتتان را داخل بیضی بگیرید و دکمه را بزنید';
-            } catch (e) {
-                if (id !== opening) return;
-                close();
-                $('cam-error').textContent = 'دوربین یا میکروفون در دسترس نیست. اجازه دسترسی بدهید.';
-                $('cam-error').classList.add('show'); $('fallback').hidden = false;
-            }
+            $('hint').textContent = 'صورتتان را داخل بیضی بگیرید و دکمه را بزنید'; $('shutter').disabled = false;
+            try { await cam.play(); } catch (e) { if (id === opening) { close(); camFail(); } }
         }
         $('shutter').onclick = () => {
             if (recorder?.state === 'recording') {
@@ -737,7 +743,7 @@
         function setVideo(blob) {
             video = blob; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
             $('mini').src = url + '#t=0.1'; $('thumb').hidden = false; $('mini').classList.toggle('mirror', mirrored); $('send-form').hidden = false;
-            btnRec.textContent = '↻ ضبط دوباره'; btnRec.classList.add('again'); review();
+            btnRec.textContent = 'ضبط دوباره'; btnRec.classList.add('again'); pending = true; review();
         }
         function review() {
             cam.srcObject = null; cam.src = url; cam.muted = false; show(mirrored ? 'review mirror' : 'review');
@@ -756,10 +762,12 @@
         cam.addEventListener('play', smooth);
         $('play').onclick = cam.onclick = () => { if (ui.classList.contains('review')) cam.paused ? cam.play() : cam.pause(); };
         $('seek').oninput = (e) => { if (dur()) cam.currentTime = e.target.value / 1000 * dur(); e.target.style.setProperty('--v', e.target.value / 10 + '%'); };
-        btnRec.onclick = $('retake').onclick = () => { btnRec.classList.remove('again'); btnRec.textContent = 'روشن کردن دوربین'; video = null; $('thumb').hidden = true; $('send-form').hidden = true; openCamera(); };
+        let pending = false;
+        function resetVideo() { pending = false; btnRec.classList.remove('again'); btnRec.textContent = 'روشن کردن دوربین'; video = null; $('thumb').hidden = true; $('send-form').hidden = true; }
+        btnRec.onclick = $('retake').onclick = () => { resetVideo(); openCamera(); };
         $('thumb').onclick = review;
-        $('close').onclick = $('use').onclick = close;
-        $('file').onchange = (e) => { if (e.target.files[0]) { length = 0; mirrored = false; setVideo(e.target.files[0]); } };
+        $('use').onclick = () => { pending = false; close(); };
+        $('close').onclick = () => { if (pending) resetVideo(); close(); };
         $('agree').onchange = (e) => $('btn-send').disabled = !e.target.checked;
         $('send-form').onsubmit = (e) => {
             e.preventDefault();
